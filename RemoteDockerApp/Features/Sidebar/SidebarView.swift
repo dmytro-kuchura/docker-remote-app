@@ -16,6 +16,7 @@ struct SidebarView: View {
                 Section("Workloads", isExpanded: $workloadsExpanded) {
                     row(.containers, count: session.state.isConnected ? session.containers.count : nil)
                     row(.stacks, count: session.state.isConnected ? composeProjectCount : nil)
+                    row(.logs, count: nil)
                 }
                 Section("Resources", isExpanded: $resourcesExpanded) {
                     row(.images, count: session.state.isConnected ? session.images.count : nil)

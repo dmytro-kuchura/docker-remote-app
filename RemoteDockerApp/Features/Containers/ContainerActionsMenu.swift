@@ -50,6 +50,13 @@ struct ContainerActionsMenu: View {
             Divider()
         }
 
+        Button(containerIDs.count > 1 ? "Explore Logs of \(containerIDs.count) Containers" : "Explore Logs", systemImage: "text.magnifyingglass") {
+            model.exploreLogs(containerIDs: containerIDs)
+        }
+        .disabled(states.isEmpty)
+
+        Divider()
+
         Button(containerIDs.count > 1 ? "Remove \(containerIDs.count) Containers…" : "Remove…", systemImage: "trash", role: .destructive) {
             onRemove(containerIDs)
         }

@@ -11,11 +11,37 @@ public struct LogOptions: Sendable, Hashable {
     public var tail: Int?
     /// Prefix each line with the Engine's timestamp (parsed into ``DockerLogLine/timestamp``).
     public var timestamps: Bool
+    /// Only output written at or after this time (sent rounded down to the second).
+    public var since: Date?
+    /// Only output written before this time (sent rounded up to the second; API 1.35+).
+    public var until: Date?
 
-    public init(follow: Bool = true, tail: Int? = 200, timestamps: Bool = false) {
+    public init(follow: Bool = true, tail: Int? = 200, timestamps: Bool = false, since: Date? = nil, until: Date? = nil) {
         self.follow = follow
         self.tail = tail
         self.timestamps = timestamps
+        self.since = since
+        self.until = until
+    }
+
+    /// The query items of `GET /containers/{id}/logs`.
+    var queryItems: [URLQueryItem] {
+        var items = [
+            URLQueryItem(name: "stdout", value: "true"),
+            URLQueryItem(name: "stderr", value: "true"),
+            URLQueryItem(name: "follow", value: follow ? "true" : "false"),
+            URLQueryItem(name: "timestamps", value: timestamps ? "true" : "false"),
+            URLQueryItem(name: "tail", value: tail.map(String.init) ?? "all"),
+        ]
+        // The Engine reads Unix seconds; whole seconds keep the window inclusive, and callers
+        // trim the edges with the parsed timestamps.
+        if let since {
+            items.append(URLQueryItem(name: "since", value: String(Int64(since.timeIntervalSince1970.rounded(.down)))))
+        }
+        if let until {
+            items.append(URLQueryItem(name: "until", value: String(Int64(until.timeIntervalSince1970.rounded(.up)))))
+        }
+        return items
     }
 }
 
@@ -104,14 +130,7 @@ public struct DockerEngineAPI: Sendable {
     /// - Parameter tty: whether the container was created with a TTY. Engines with API 1.42 and
     ///   later announce the stream format in `Content-Type`; this is the fallback for older ones.
     public func containerLogs(id: String, options: LogOptions = LogOptions(), tty: Bool) -> AsyncThrowingStream<[DockerLogLine], any Error> {
-        var query = [
-            URLQueryItem(name: "stdout", value: "true"),
-            URLQueryItem(name: "stderr", value: "true"),
-            URLQueryItem(name: "follow", value: options.follow ? "true" : "false"),
-            URLQueryItem(name: "timestamps", value: options.timestamps ? "true" : "false"),
-        ]
-        query.append(URLQueryItem(name: "tail", value: options.tail.map(String.init) ?? "all"))
-        let request = DockerRequest.get("/containers/\(Self.escape(id))/logs", query: query)
+        let request = DockerRequest.get("/containers/\(Self.escape(id))/logs", query: options.queryItems)
         let client = self.client
 
         return AsyncThrowingStream(bufferingPolicy: .unbounded) { continuation in

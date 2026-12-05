@@ -211,4 +211,27 @@ struct LiveDockerEngineTests {
         }
         #expect(lines <= 5)
     }
+
+    @Test func logWindowAndRecordsOfRunningContainers() async throws {
+        let running = try await api.containers().filter { $0.state == .running }.prefix(4)
+        let since = Date().addingTimeInterval(-86_400)
+        var buffer = LogRecordBuffer(capacity: 10_000)
+        for (index, container) in running.enumerated() {
+            let options = LogOptions(follow: false, tail: 500, timestamps: true, since: since)
+            var sequence = 0
+            for try await batch in api.containerLogs(id: container.id, options: options, tty: false) {
+                buffer.insert(batch.map { line in
+                    defer { sequence += 1 }
+                    return LogRecord(id: index << 40 | sequence, line: line, source: LogSource(container: container))
+                })
+            }
+        }
+        let records = buffer.records
+        // The Engine applies `since` (to the second); the buffer keeps time order across containers.
+        #expect(records.allSatisfy { $0.timestamp >= since.addingTimeInterval(-1) })
+        #expect(zip(records, records.dropFirst()).allSatisfy { !LogRecordBuffer.precedes($1, $0) })
+        guard let first = records.first, let last = records.last else { return }
+        let histogram = LogHistogram.make(records: records, domain: first.timestamp...last.timestamp)
+        #expect(histogram.buckets.map(\.total).reduce(0, +) == records.count)
+    }
 }

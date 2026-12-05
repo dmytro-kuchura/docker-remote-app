@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Sections of the workspace sidebar.
 enum NavigationItem: String, Hashable, CaseIterable, Identifiable {
-    case overview, containers, stacks, images, volumes, networks
+    case overview, containers, stacks, logs, images, volumes, networks
 
     var id: Self { self }
 
@@ -13,6 +13,7 @@ enum NavigationItem: String, Hashable, CaseIterable, Identifiable {
         case .overview: "Overview"
         case .containers: "Containers"
         case .stacks: "Compose Stacks"
+        case .logs: "Log Explorer"
         case .images: "Images"
         case .volumes: "Volumes"
         case .networks: "Networks"
@@ -24,6 +25,7 @@ enum NavigationItem: String, Hashable, CaseIterable, Identifiable {
         case .overview: "gauge.with.dots.needle.33percent"
         case .containers: "shippingbox"
         case .stacks: "square.stack.3d.up"
+        case .logs: "text.magnifyingglass"
         case .images: "opticaldisc"
         case .volumes: "externaldrive"
         case .networks: "network"
@@ -57,6 +59,8 @@ enum HostEditorRequest: Identifiable {
 final class AppModel {
     private(set) var hosts: [DockerHostConfiguration]
     private(set) var sessions: [UUID: HostSession] = [:]
+    /// The log explorer of each host, kept while the user switches sections.
+    private(set) var logExplorers: [UUID: LogExplorerModel] = [:]
     private(set) var selectedHostID: UUID = DockerHostConfiguration.localID
     /// The selected sidebar section, remembered across launches.
     var navigation: NavigationItem = AppModel.savedNavigation {
@@ -96,6 +100,7 @@ final class AppModel {
         hosts = [.local] + saved
         for host in hosts {
             sessions[host.id] = HostSession(configuration: host, tunnelManager: tunnelManager)
+            logExplorers[host.id] = LogExplorerModel()
         }
     }
 
@@ -141,6 +146,7 @@ final class AppModel {
         } else {
             hosts.append(host)
             sessions[host.id] = HostSession(configuration: host, tunnelManager: tunnelManager)
+            logExplorers[host.id] = LogExplorerModel()
         }
         persist()
         select(hostID: host.id)
@@ -148,6 +154,7 @@ final class AppModel {
 
     func remove(hostID: UUID) {
         guard hostID != DockerHostConfiguration.localID else { return }
+        logExplorers.removeValue(forKey: hostID)?.stop()
         if let session = sessions.removeValue(forKey: hostID) {
             Task { await session.disconnect() }
         }
@@ -175,6 +182,19 @@ final class AppModel {
         if let tab {
             inspectorTab = tab
         }
+    }
+
+    // MARK: - Log explorer
+
+    func logExplorer(for hostID: UUID) -> LogExplorerModel? {
+        logExplorers[hostID]
+    }
+
+    /// Opens the log explorer of the selected host on the given containers.
+    func exploreLogs(containerIDs: Set<String>) {
+        guard !containerIDs.isEmpty, let explorer = logExplorers[selectedHostID] else { return }
+        explorer.setSelection(containerIDs)
+        navigation = .logs
     }
 
     /// Ends every SSH process synchronously; called while the app terminates.

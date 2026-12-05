@@ -79,6 +79,7 @@ private struct DetailView: View {
                 case .overview: DashboardView(session: session)
                 case .containers: ContainersTableView(session: session)
                 case .stacks: ComposeStacksView(session: session)
+                case .logs: LogExplorerView(session: session)
                 case .images: ImagesView(session: session)
                 case .volumes: VolumesView(session: session)
                 case .networks: NetworksView(session: session)

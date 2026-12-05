@@ -107,6 +107,8 @@ struct ComposeStacksView: View {
                     Button("Stop All", systemImage: "stop.fill") { run(.stop, ids) }
                     Button("Restart All", systemImage: "arrow.clockwise") { run(.restart, ids) }
                     Divider()
+                    Button("Explore Stack Logs", systemImage: "text.magnifyingglass") { model.exploreLogs(containerIDs: ids) }
+                    Divider()
                     Button("Remove All Containers…", systemImage: "trash", role: .destructive) { pendingRemoval = ids }
                 } label: {
                     Image(systemName: "ellipsis")
