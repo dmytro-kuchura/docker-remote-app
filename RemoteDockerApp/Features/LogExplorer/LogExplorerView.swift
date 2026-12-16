@@ -23,7 +23,7 @@ private struct LogExplorerContent: View {
                 .frame(width: 250)
             Rectangle().fill(Theme.border).frame(width: 1)
             VStack(spacing: 0) {
-                LogQueryBar(explorer: explorer)
+                LogQueryBar(session: session, explorer: explorer)
                 if !explorer.filters.isEmpty {
                     LogFilterBar(explorer: explorer)
                 }
@@ -90,9 +90,11 @@ private struct LogExplorerContent: View {
 // MARK: - Query bar
 
 private struct LogQueryBar: View {
+    let session: HostSession
     @Bindable var explorer: LogExplorerModel
     @FocusState private var isFocused: Bool
     @State private var showsHelp = false
+    @State private var showsExport = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -112,6 +114,15 @@ private struct LogQueryBar: View {
                     Label("Refresh", systemImage: "arrow.clockwise")
                 }
                 .help("Fetch the logs again")
+                Button {
+                    showsExport = true
+                } label: {
+                    Label("Download", systemImage: "square.and.arrow.down")
+                }
+                .help("Save the logs of a period to a .log file")
+                .sheet(isPresented: $showsExport) {
+                    LogExportSheet(session: session, explorer: explorer)
+                }
             }
             if let error = explorer.queryError {
                 Label(error.description, systemImage: "exclamationmark.triangle.fill")

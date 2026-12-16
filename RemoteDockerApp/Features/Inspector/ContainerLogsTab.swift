@@ -6,6 +6,7 @@ struct ContainerLogsTab: View {
     let session: HostSession
     let containerID: String
     @State private var model = ContainerLogsModel()
+    @State private var showsExport = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -62,6 +63,16 @@ struct ContainerLogsTab: View {
             }
             .buttonStyle(.borderless)
             .help("Reload the last \(model.tail) lines")
+            Button {
+                showsExport = true
+            } label: {
+                Image(systemName: "square.and.arrow.down")
+            }
+            .buttonStyle(.borderless)
+            .help("Save the logs of a period to a .log file")
+            .sheet(isPresented: $showsExport) {
+                LogExportSheet(session: session, containerID: containerID)
+            }
         }
         .controlSize(.small)
         .padding(.horizontal, 12)
