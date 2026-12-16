@@ -23,6 +23,14 @@ swift test --package-path Packages/DockerCore --filter DockerSocketClientTests
 DOCKER_LIVE_TESTS=1 swift test --package-path Packages/DockerCore --filter LiveDockerEngineTests
 ```
 
+```sh
+# Distribution (outside the App Store): ad-hoc signed universal Release build into dist/
+./scripts/build-app.sh [--install]          # --install also copies it to /Applications
+./scripts/release.sh [1.2.0] [--dry-run]    # tests, .pkg + .zip, tag vX.Y.Z, GitHub release on origin
+```
+
+`release.sh` needs a clean working tree and `gh auth login`, and defaults the version to `MARKETING_VERSION`. `--dry-run` builds the packages without tagging or publishing; `--skip-tests` skips the unit tests; `RELEASE_REPO=owner/name` publishes elsewhere. Builds are always clean: an incremental build can rewrite the SwiftNIO resource bundle after signing and break the seal.
+
 Test client behavior (chunk splitting, cancellation, timeouts, error statuses, new endpoints) against `Tests/DockerCoreTests/FakeDockerEngine.swift`, a NIO HTTP server on a temporary Unix socket. Add a route there rather than mutating the developer's real containers or images.
 
 Launch arguments override UserDefaults, so `RemoteDockerApp -workspace.navigation overview` opens a given sidebar section (`overview`, `containers`, `stacks`, `logs`, `images`, `volumes`, `networks`). No linter or formatter is configured.

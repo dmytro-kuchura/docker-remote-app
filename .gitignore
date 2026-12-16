@@ -4,3 +4,5 @@ DerivedData/
 .build/
 .swiftpm/
 *.profraw
+build/
+dist/
